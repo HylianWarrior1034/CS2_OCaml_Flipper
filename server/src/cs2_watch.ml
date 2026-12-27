@@ -46,43 +46,33 @@ let date_of_string (str : string) : date =
   let second = int_of_string (String.sub str ~pos:17 ~len:2) in
   {year; month; day; hour; minute; second}
 
-let request_item (key: string) (market_hash_name: string) : Yojson.Basic.t Lwt.t = 
-  let request_type = "item?" in
-  let list = [request_type;"key=" ;key ; "&market_hash_name="; market_hash_name; "&currency="; "USD"] in
-  let request = Printf.sprintf "https://www.steamwebapi.com/steam/api/%s" (String.concat list) in
-  let _ =   Stdio.print_endline request in
-  let body = Cohttp_lwt_unix.Client.get (Uri.of_string request) >>= fun (_, body) ->
-    body |> Cohttp_lwt.Body.to_string >|= fun body ->
-    Yojson.Basic.from_string body
-  in 
-  body
+exception Api_error of string
 
-let request_items (key: string) (maxitems: string) (sort_by: string) 
-(price_min: string) (price_max: string) (item_group: string) (item_type: string) : Yojson.Basic.t list Lwt.t = 
-  let request_type = "items?" in
-  let list = [request_type; key; maxitems; sort_by; price_min; price_max; item_group; item_type] in
-  let request = Printf.sprintf "https://www.steamwebapi.com/steam/api/%s" (String.concat ~sep: "&" list) in
-  Cohttp_lwt_unix.Client.get (Uri.of_string request) >>= fun (_, body) ->
-    body |> Cohttp_lwt.Body.to_string >|= fun body ->
-    parse_items body |> List.map ~f:Yojson.Basic.from_string
+(* Item names contain spaces, | and other characters that must be escaped in a url. *)
+let request (endpoint : string) (params : (string * string) list) : Yojson.Basic.t Lwt.t =
+  let base = Uri.of_string ("https://www.steamwebapi.com/steam/api/" ^ endpoint) in
+  Cohttp_lwt_unix.Client.get (Uri.add_query_params' base params) >>= fun (response, body) ->
+  Cohttp_lwt.Body.to_string body >>= fun body ->
+  let code = Cohttp.Code.code_of_status (Cohttp.Response.status response) in
+  if code = 200 then return (Yojson.Basic.from_string body)
+  else
+    Lwt.fail (Api_error (Printf.sprintf "steamwebapi.com answered with status %d. Check the API key and the item name." code))
 
-let request_item_history (key: string) (markethashname: string) (origin: string) 
-(source: string) (interval: string) : Yojson.Basic.t list Lwt.t = 
-let request_type = "history?" in
-let list = [request_type;"key=";key; "&origin=" ;origin; "&source=" ;source; "&interval=" ;interval; "&market_hash_name="; markethashname] in
-let request = Printf.sprintf "https://www.steamwebapi.com/steam/api/%s" (String.concat list) in
-(* let request = Printf.sprintf "https://www.steamwebapi.com/steam/api/history?key=W2VDY6UEYE5LMQTP&market_hash_name=SG 553 | Lush Ruins (Factory New)
-&origin=steam&source=steam&interval=1" in *)
-Cohttp_lwt_unix.Client.get (Uri.of_string request) >>= fun (_, body) ->
-  body |> Cohttp_lwt.Body.to_string >|= fun body ->
-  parse_history body |> List.map ~f:Yojson.Basic.from_string
+let request_item (key: string) (market_hash_name: string) : Yojson.Basic.t Lwt.t =
+  request "item" ["key", key; "market_hash_name", market_hash_name; "currency", "USD"]
+
+let request_item_history (key: string) (markethashname: string) (origin: string)
+(source: string) (interval: string) : Yojson.Basic.t list Lwt.t =
+  request "history"
+    ["key", key; "origin", origin; "source", source; "interval", interval; "market_hash_name", markethashname]
+  >|= to_list
 
 let yojson_to_steam_item (it : Yojson.Basic.t) : steam_item =
   let itemName = it |> member "markethashname" |> to_string in 
   let itemGroup = it |> member "itemgroup" |> to_string in 
   let itemType = it |> member "itemtype" |> to_string in 
   let itemId = it |> member "id" |> to_string in 
-  let lowestSellPrice = it |> member "pricemin" |> to_float in
+  let lowestSellPrice = it |> member "pricemin" |> to_number in
   let item = {itemName; itemGroup; itemType; itemId; lowestSellPrice} in
   item
 
@@ -92,7 +82,7 @@ let yojson_to_steam_items (l : Yojson.Basic.t list) : steam_item list =
     let itemGroup = it |> member "itemgroup" |> to_string in 
     let itemType = it |> member "itemtype" |> to_string in 
     let itemId = it |> member "id" |> to_string in 
-    let lowestSellPrice = it |> member "pricemin" |> to_float in
+    let lowestSellPrice = it |> member "pricemin" |> to_number in
     let item = {itemName; itemGroup; itemType; itemId; lowestSellPrice} in 
     item
   in 
@@ -101,7 +91,7 @@ let yojson_to_steam_items (l : Yojson.Basic.t list) : steam_item list =
 let yojson_to_history (l : Yojson.Basic.t list) : history =
   let convert (it : Yojson.Basic.t) : price_point =
     let id = it |> member "id" |> to_int in
-    let price = it |> member "avg" |> to_float in
+    let price = it |> member "avg" |> to_number in
     let num_sold = it |> member "sold" |> to_int in
     let itemId = it |> member "itemid" |> to_string in
     let time = (date_of_string (it |> member "createdat" |> to_string)) in
