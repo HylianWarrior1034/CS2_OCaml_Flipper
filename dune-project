@@ -19,10 +19,9 @@
    (>= 2.2.7))
   (core
    (> 0.16.1))
-  (torch
-   (>= 0.16.0))
   (cohttp-lwt-unix
    (>= 5.3.0))
+  ppx_jane
   (csv
    (>= 2.4))
   (yojson

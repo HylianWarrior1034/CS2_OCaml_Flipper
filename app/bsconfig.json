@@ -27,9 +27,7 @@
     "@rescript/core",
     "rescript-webapi",
     "rescript-material-ui",
-    "@cobbweb/rescript-recharts",
-    "rescript-request",
-    "rescript-future"
+    "@cobbweb/rescript-recharts"
   ],
   "bs-dev-dependencies": [
     "rescript-vitest"

@@ -1,5 +1,8 @@
 (test
  (name tests)
- (libraries cs2_watch core ounit2 torch prediction)
+ (libraries cs2_watch core ounit2 prediction mock_api yojson)
+ (deps
+  ../../test.csv
+  (glob_files *.json))
  (preprocess
   (pps ppx_jane bisect_ppx)))

@@ -1,6 +1,5 @@
 open Cs2_watch
 
-val api_url : string
 val api_key : string
 val get_item_history : string -> history option
 val record_price_histories : history option list -> string -> int -> string * int

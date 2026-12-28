@@ -1,26 +1,18 @@
 open Core
-open Lwt
 open Cs2_watch
 
-let api_url = "https://www.steamwebapi.com"
-let api_key = "MUACASBJX02H1AQP"
+let api_key = Sys.getenv "STEAM_WEB_API_KEY" |> Option.value ~default:""
 
 let get_item_history (item_hash_name : string) : history option =
-  let request = Printf.sprintf "%s/steam/api/history?key=%s&origin=steam&source=steam&interval=1&market_hash_name=%s" api_url api_key item_hash_name
-  in
-  let body = Cohttp_lwt_unix.Client.get (Uri.of_string request) >>= fun (_, body) ->
-    body |> Cohttp_lwt.Body.to_string >|= fun body -> body
-  in
-  let history_yojson = List.map (Lwt_main.run body |> parse_history) ~f:(fun x -> x |> Yojson.Basic.from_string)
-  in
   try
-    let item_history = yojson_to_history history_yojson
+    let item_history =
+      Lwt_main.run (request_item_history api_key item_hash_name "steam" "steam" "1") |> yojson_to_history
     in
     if List.length item_history >= 11 then
       Some item_history
     else None
   with
-  | Yojson.Basic.Util.Type_error(_) -> None
+  | Api_error _ | Yojson.Basic.Util.Type_error _ -> None
 
 let rec record_price_histories (histories : history option list) (data_set : string) (num_recorded : int) : string * int =
   match histories with

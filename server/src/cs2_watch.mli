@@ -12,18 +12,12 @@ val parse_cs2_items : string -> string list
 
 val date_of_string : string -> date
 
+(* The API refused the request. *)
+exception Api_error of string
+
 val request_item : string ->
     string ->
     Yojson.Basic.t Lwt.t
-
-val request_items : string ->
-    string ->
-    string ->
-    string ->
-    string ->
-    string ->
-    string ->
-    Yojson.Basic.t list Lwt.t
 
 val request_item_history : string ->
     string ->
